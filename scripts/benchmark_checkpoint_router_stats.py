@@ -18,6 +18,7 @@ try:
 except ImportError as exc:  # pragma: no cover - runtime guard
     raise SystemExit(f"PyTorch is required for this benchmark: {exc}") from exc
 
+from openpi.models_pytorch.gemma_pytorch import spectral_router_parameters
 from openpi.policies import policy_config
 from openpi.training import config as training_config
 
@@ -39,15 +40,16 @@ def _build_example(prompt: str, *, state_dim: int) -> dict[str, object]:
 
 def _count_router_params(model: torch.nn.Module) -> dict[str, int]:
     totals = dict.fromkeys(ROUTER_NAME_HINTS, 0)
-    total = 0
+    sp_routers = spectral_router_parameters(model)
     for name, param in model.named_parameters():
-        if any(hint in name for hint in ROUTER_NAME_HINTS):
-            n = int(param.numel())
-            total += n
-            for hint in ROUTER_NAME_HINTS:
-                if hint in name:
-                    totals[hint] += n
-    totals["router_total"] = total
+        if param in sp_routers:
+            totals["lora_sp_router"] += param.numel()
+            continue
+        for hint in ROUTER_NAME_HINTS:
+            if hint in name:
+                totals[hint] += param.numel()
+                break
+    totals["router_total"] = sum(totals.values())
     return totals
 
 

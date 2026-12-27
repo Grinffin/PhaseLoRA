@@ -44,6 +44,7 @@ import tqdm
 import wandb
 
 import openpi.models.pi0_config
+from openpi.models_pytorch.gemma_pytorch import spectral_router_parameters
 import openpi.models_pytorch.pi0_pytorch
 import openpi.shared.normalize as _normalize
 import openpi.training.config as _config
@@ -368,7 +369,7 @@ def synchronize_trainable_mask_across_ranks(model: torch.nn.Module, device: torc
 def configure_trainable_parameters(model, config: _config.TrainConfig) -> list[torch.nn.Parameter]:
     """Configure trainable parameters based on the training config.
 
-    For LoRA fine-tuning configs, only LoRA parameters are trainable to match low-memory behavior.
+    LoRA fine-tuning trains adapters, their enabled routers and any requested scratch action branch.
     For non-LoRA configs, all parameters are trainable.
     """
     model_cfg = config.model
@@ -396,15 +397,14 @@ def configure_trainable_parameters(model, config: _config.TrainConfig) -> list[t
     total_count = sum(param.numel() for _, param in named_parameters)
 
     if lora_named_parameters:
-        # LoRA mode: freeze all non-LoRA parameters, unless the config explicitly
-        # requests that the whole action branch be trained from scratch.
-        # For phase-gating configs, phase router weights must remain trainable.
+        # Spectral routers live under the projection, outside the lora_* submodules.
+        sp_routers = spectral_router_parameters(model) if getattr(model_cfg, "lora_sp_enabled", False) else set()
         for name, param in named_parameters:
             normalized_name = strip_ddp_prefix(name)
             is_lora_param = "lora" in normalized_name.lower()
             train_action_param = train_action_from_scratch and is_action_branch_parameter(normalized_name, config)
-            train_router_param = (phase_gating_enabled or rank_gating_enabled) and is_phase_router_parameter(
-                normalized_name
+            train_router_param = param in sp_routers or (
+                (phase_gating_enabled or rank_gating_enabled) and is_phase_router_parameter(normalized_name)
             )
             param.requires_grad = is_lora_param or train_action_param or train_router_param
 
@@ -413,13 +413,13 @@ def configure_trainable_parameters(model, config: _config.TrainConfig) -> list[t
         mode_parts = ["LoRA fine-tuning"]
         if train_action_from_scratch:
             mode_parts.append("scratch action branch")
-        if phase_gating_enabled or rank_gating_enabled:
+        if phase_gating_enabled or rank_gating_enabled or sp_routers:
             mode_parts.append("routing heads")
         mode = " + ".join(mode_parts)
         router_trainable_count = sum(
             param.numel()
             for name, param in named_parameters
-            if param.requires_grad and is_phase_router_parameter(strip_ddp_prefix(name))
+            if param.requires_grad and (param in sp_routers or is_phase_router_parameter(strip_ddp_prefix(name)))
         )
         logging.info(
             f"{mode} enabled: trainable={trainable_count:,} / total={total_count:,} "
@@ -939,6 +939,7 @@ def train_loop(config: _config.TrainConfig):
             phase_gating=getattr(config.model, "phase_gating", False),
             coarse_fine_shared_routing=getattr(config.model, "coarse_fine_shared_routing", False),
             coarse_fine_rank_gating=getattr(config.model, "coarse_fine_rank_gating", False),
+            action_expert_pe_route_mode=getattr(config.model, "action_expert_pe_route_mode", "default"),
             coarse_fine_score_label=getattr(config.model, "coarse_fine_score_label", False),
             coarse_fine_label_prefix_steps=getattr(config.model, "coarse_fine_label_prefix_steps", 5),
             lora_bank_count=getattr(config.model, "lora_bank_count", 1),
@@ -1074,7 +1075,7 @@ def train_loop(config: _config.TrainConfig):
             )
         logging.info(f"Loaded PyTorch weights from {config.pytorch_weight_path}")
 
-    # Configure trainable parameters (LoRA configs train only LoRA weights).
+    # Select trainable adapters and routers before DDP wrapping.
     _ = configure_trainable_parameters(model, config)
 
     if use_ddp:

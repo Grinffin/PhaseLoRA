@@ -208,6 +208,7 @@ class PI0Pytorch(nn.Module):
             action_expert_lora_bank_count=self.action_expert_lora_bank_count,
             action_expert_pe_routed=(self.coarse_fine_rank_gating and not self.coarse_fine_bimanual_routing),
             action_expert_bimanual_pe_routed=(self.coarse_fine_rank_gating and self.coarse_fine_bimanual_routing),
+            action_expert_pe_route_mode=getattr(config, "action_expert_pe_route_mode", "default"),
             lora_sp_config=lora_sp_config,
         )
 

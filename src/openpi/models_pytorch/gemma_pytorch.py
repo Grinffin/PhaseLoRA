@@ -306,6 +306,17 @@ class SpectralLoRALinear(nn.Module):
         return self.base_linear.bias
 
 
+def spectral_router_parameters(model: nn.Module) -> set[nn.Parameter]:
+    """Collect the LoRA-SP router weights and biases for training and parameter counts."""
+    return {
+        param
+        for layer in model.modules()
+        if isinstance(layer, SpectralLoRALinear)
+        for projection in (layer.router_fc1, layer.router_fc2)
+        for param in projection.parameters()
+    }
+
+
 class MultiBankLoRALinear(nn.Module):
     """Linear layer with multiple LoRA banks, selected by global routing state."""
 
