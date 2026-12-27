@@ -40,10 +40,9 @@ Filter: TypeAlias = nnx.filterlib.Filter
 _PI0_BASE_PYTORCH_PATH = os.environ.get("OPENPI_PI0_BASE_CHECKPOINT")
 _PI05_BASE_PYTORCH_PATH = os.environ.get("OPENPI_PI05_BASE_CHECKPOINT")
 
-# With 48/96 spectral ranks, these router widths keep trainable counts within 0.3%
-# of PhaseLoRA at 48/96 (Spatial, Object, Goal) and 80/160 (LIBERO-10).
+# At 48/96 ranks, this width keeps LoRA-SP within 0.3% of the PhaseLoRA
+# trainable parameter count across all four LIBERO suites.
 _LIBERO_LORA_SP_ROUTER_WIDTH = 90
-_LIBERO_10_LORA_SP_ROUTER_WIDTH = 241
 
 
 @dataclasses.dataclass(frozen=True)
@@ -1239,7 +1238,7 @@ _CONFIGS = [
             lora_sp_enabled=True,
             lora_sp_rank=None,
             lora_sp_energy_threshold=0.9,
-            lora_sp_router_hidden_dim=_LIBERO_10_LORA_SP_ROUTER_WIDTH,
+            lora_sp_router_hidden_dim=_LIBERO_LORA_SP_ROUTER_WIDTH,
             lora_sp_router_activation="silu",
             lora_sp_router_nonnegative="softplus",
             lora_sp_spec_loss_weight=1e-2,
@@ -1272,7 +1271,7 @@ _CONFIGS = [
             lora_sp_enabled=True,
             lora_sp_rank=None,
             lora_sp_energy_threshold=0.9,
-            lora_sp_router_hidden_dim=_LIBERO_10_LORA_SP_ROUTER_WIDTH,
+            lora_sp_router_hidden_dim=_LIBERO_LORA_SP_ROUTER_WIDTH,
             lora_sp_router_activation="silu",
             lora_sp_router_nonnegative="softplus",
             lora_sp_spec_loss_weight=1e-2,
@@ -1916,8 +1915,8 @@ _CONFIGS = [
             pi05=False,
             action_horizon=10,
             discrete_state_input=False,
-            paligemma_variant="gemma_2b_lora_80",
-            action_expert_variant="gemma_300m_lora_160",
+            paligemma_variant="gemma_2b_lora_48",
+            action_expert_variant="gemma_300m_lora_96",
             phase_gating=False,
             coarse_fine_shared_routing=False,
             coarse_fine_rank_gating=True,
@@ -1955,8 +1954,8 @@ _CONFIGS = [
             pi05=False,
             action_horizon=10,
             discrete_state_input=False,
-            paligemma_variant="gemma_2b_lora_80",
-            action_expert_variant="gemma_300m_lora_160",
+            paligemma_variant="gemma_2b_lora_48",
+            action_expert_variant="gemma_300m_lora_96",
             phase_gating=False,
             coarse_fine_shared_routing=False,
             coarse_fine_rank_gating=True,
@@ -2426,8 +2425,8 @@ _CONFIGS = [
             pi05=True,
             action_horizon=10,
             discrete_state_input=False,
-            paligemma_variant="gemma_2b_lora_80",
-            action_expert_variant="gemma_300m_lora_160",
+            paligemma_variant="gemma_2b_lora_48",
+            action_expert_variant="gemma_300m_lora_96",
             phase_gating=False,
             coarse_fine_shared_routing=False,
             coarse_fine_rank_gating=True,
@@ -2465,8 +2464,8 @@ _CONFIGS = [
             pi05=True,
             action_horizon=10,
             discrete_state_input=False,
-            paligemma_variant="gemma_2b_lora_80",
-            action_expert_variant="gemma_300m_lora_160",
+            paligemma_variant="gemma_2b_lora_48",
+            action_expert_variant="gemma_300m_lora_96",
             phase_gating=False,
             coarse_fine_shared_routing=False,
             coarse_fine_rank_gating=True,

@@ -70,8 +70,9 @@ def test_libero_spectral_parameter_budget(suite):
 
 
 @pytest.mark.parametrize("prefix", ["pi0", "pi05"])
-def test_libero_10_phase_ranks(prefix):
-    cfg = config.get_config(f"{prefix}_libero_10_single_lora_tau_gated_router_finetune")
+@pytest.mark.parametrize("suite", ["spatial", "object", "goal", "10"])
+def test_libero_phase_ranks(prefix, suite):
+    cfg = config.get_config(f"{prefix}_libero_{suite}_single_lora_tau_gated_router_finetune")
     model = _meta_model(cfg)
-    assert {m.rank for m in model.modules() if isinstance(m, gemma.LoRALinear)} == {80}
-    assert {m.rank for m in model.modules() if isinstance(m, gemma.PERoutedLoRALinear)} == {160}
+    assert {m.rank for m in model.modules() if isinstance(m, gemma.LoRALinear)} == {48}
+    assert {m.rank for m in model.modules() if isinstance(m, gemma.PERoutedLoRALinear)} == {96}
